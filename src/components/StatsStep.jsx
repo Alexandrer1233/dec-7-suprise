@@ -24,6 +24,30 @@ export const StatsScreen = ({ onNext }) => {
   const [time, setTime] = useState(() => getTimeDiff(startDate));
   const [activeMedia, setActiveMedia] = useState(null);
   const [memoryIdx, setMemoryIdx] = useState(0);
+  const [videoExpanded, setVideoExpanded] = useState(false);
+  const lightboxVideoRef = useRef(null);
+
+  // Prefer the device's native fullscreen video player (especially iPhone Safari).
+  // If fullscreen is unavailable or denied, expand the in-page player to the viewport.
+  const openVideoFullscreen = () => {
+    const video = lightboxVideoRef.current;
+    if (!video) return;
+
+    if (typeof video.webkitEnterFullscreen === "function") {
+      video.webkitEnterFullscreen();
+      return;
+    }
+
+    if (typeof video.requestFullscreen === "function") {
+      const request = video.requestFullscreen();
+      if (request && typeof request.catch === "function") {
+        request.catch(() => setVideoExpanded(true));
+      }
+      return;
+    }
+
+    setVideoExpanded(true);
+  };
 
   // Рефы для прокрутки фильмов колесом мыши и перетаскиванием
   const moviesCarouselRef = useRef(null);
@@ -372,16 +396,27 @@ export const StatsScreen = ({ onNext }) => {
 
       {/* Полноэкранный просмотр фото/видео */}
       {activeMedia && (
-        <div className="media-lightbox" onClick={() => setActiveMedia(null)}>
-          <div className="media-lightbox-card" onClick={(e) => e.stopPropagation()}>
+        <div className={`media-lightbox ${videoExpanded ? "is-video-expanded" : ""}`} onClick={() => { setVideoExpanded(false); setActiveMedia(null); }}>
+          <div className={`media-lightbox-card ${videoExpanded ? "is-video-expanded" : ""}`} onClick={(e) => e.stopPropagation()}>
             {activeMedia.type === "video" ? (
-              <video
-                src={activeMedia.src}
-                className="media-lightbox-content"
-                controls
-                autoPlay
-                playsInline
-              />
+              <>
+                <video
+                  ref={lightboxVideoRef}
+                  src={activeMedia.src}
+                  className="media-lightbox-content"
+                  controls
+                  autoPlay
+                  playsInline
+                  webkit-playsinline="true"
+                />
+                <button
+                  type="button"
+                  className="modal-btn is-primary video-fullscreen-btn"
+                  onClick={openVideoFullscreen}
+                >
+                  ⛶ На весь экран
+                </button>
+              </>
             ) : (
               <img
                 src={activeMedia.src}
